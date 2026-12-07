@@ -39,9 +39,37 @@ jobs:
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
 
+      # AltStore Classic installs an .ipa, which is simply Payload/Runner.app
+      # zipped. It needs no signature here: AltStore signs on the user's own
+      # device with their own Apple ID at install time.
+      - name: Package unsigned .ipa for AltStore
+        run: |
+          set -euo pipefail
+          rm -rf build/altstore
+          mkdir -p build/altstore/Payload
+          cp -R build/ios/iphoneos/Runner.app build/altstore/Payload/Runner.app
+          cd build/altstore
+          zip -qry ablaut.ipa Payload
+          rm -rf Payload
+          ls -lh ablaut.ipa
+
+      - name: Build AltStore source JSON
+        env:
+          ALTSTORE_BASE_URL: ${{ vars.ALTSTORE_BASE_URL }}
+        run: node scripts/make-altstore-source.mjs build/altstore/ablaut.ipa build/altstore/source.json
+
       - name: Upload iOS build artifact
         uses: actions/upload-artifact@v4
         with:
           name: ios-release-no-codesign
           path: app/build/ios/iphoneos/Runner.app
+          if-no-files-found: error
+
+      - name: Upload AltStore bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: altstore-ipa
+          path: |
+            app/build/altstore/ablaut.ipa
+            app/build/altstore/source.json
           if-no-files-found: error
