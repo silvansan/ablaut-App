@@ -1,40 +1,11 @@
-import 'ablaut_audio_service.dart';
-
-/// Which transport backs playback on the player screen.
-enum StreamTransportMode {
-  webRtc,
-  hls,
-}
-
-/// Connection lifecycle surfaced in the unified player UI.
+/// Connection lifecycle surfaced in the player UI.
+///
+/// Listening is WebRTC only: the app exists because WebRTC keeps playing with
+/// the screen off, which is the one thing the browser cannot do.
 enum StreamConnectionPhase {
   idle,
   connecting,
   connected,
   reconnecting,
   failed,
-}
-
-/// Maps [AblautPlaybackStatus] from audio_service/HLS playback to the
-/// smaller UI surface requested for stream transport.
-abstract final class StreamConnectionService {
-  const StreamConnectionService._();
-
-  static StreamConnectionPhase phaseForHls(
-    AblautPlaybackStatus playback,
-  ) {
-    return switch (playback) {
-      AblautPlaybackStatus.idle => StreamConnectionPhase.idle,
-      AblautPlaybackStatus.connecting =>
-        StreamConnectionPhase.connecting,
-      AblautPlaybackStatus.buffering => StreamConnectionPhase.connecting,
-      AblautPlaybackStatus.playing || AblautPlaybackStatus.paused =>
-        StreamConnectionPhase.connected,
-      AblautPlaybackStatus.reconnecting =>
-        StreamConnectionPhase.reconnecting,
-      AblautPlaybackStatus.waiting =>
-        StreamConnectionPhase.connecting,
-      AblautPlaybackStatus.error => StreamConnectionPhase.failed,
-    };
-  }
 }

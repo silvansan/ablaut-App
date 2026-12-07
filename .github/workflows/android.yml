@@ -21,6 +21,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pin the JDK. The runner image now ships a Java that reports itself as
+      # 25.0.5.1, and the IntelliJ version parser bundled in Gradle's Kotlin
+      # DSL compiler cannot parse a four-component version — it throws
+      # IllegalArgumentException with the version string as the whole message,
+      # before compiling any build script. Temurin 17 is what AGP 8.11 expects.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
