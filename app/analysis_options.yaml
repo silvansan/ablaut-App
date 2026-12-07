@@ -9,6 +9,15 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  exclude:
+    # Flutter's Swift Package Manager integration resolves plugin sources into
+    # build/ during `flutter pub get`, and those packages ship their own
+    # example apps. Analyzing them reports hundreds of errors in third-party
+    # code that has nothing to do with this app.
+    - build/**
+    - .dart_tool/**
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`

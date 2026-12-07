@@ -37,4 +37,4 @@ jobs:
         run: flutter test
 
       - name: Build release APK (no signing)
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --no-tree-shake-icons --verbose
