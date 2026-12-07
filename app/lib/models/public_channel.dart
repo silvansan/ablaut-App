@@ -40,11 +40,8 @@ class PublicChannel {
     required this.languageCode,
     required this.languageLabel,
     required this.webrtcEnabled,
-    required this.hlsEnabled,
-    required this.hlsUrl,
     required this.icecastFallbackUrl,
     required this.listenerTokenMode,
-    this.recommendedTransport,
     this.speakerPageEnabled = true,
     this.speakerPasswordEnabled = false,
     this.transportStatus,
@@ -56,11 +53,8 @@ class PublicChannel {
   final String languageCode;
   final String languageLabel;
   final bool webrtcEnabled;
-  final bool hlsEnabled;
-  final Uri? hlsUrl;
   final String icecastFallbackUrl;
   final String listenerTokenMode;
-  final String? recommendedTransport;
   final bool speakerPageEnabled;
   final bool speakerPasswordEnabled;
   final String? transportStatus;
@@ -69,12 +63,6 @@ class PublicChannel {
   bool get speakerPageAvailable => speakerPageEnabled;
 
   factory PublicChannel.fromJson(Map<String, dynamic> json) {
-    final rawHlsUrl = json['hlsUrl']?.toString();
-    Uri? parsedHlsUrl;
-    if (rawHlsUrl != null && rawHlsUrl.isNotEmpty) {
-      parsedHlsUrl = Uri.tryParse(rawHlsUrl);
-    }
-
     return PublicChannel(
       id: (json['id'] ?? json['slug'] ?? '').toString(),
       name: (json['name'] ?? json['languageLabel'] ?? 'Audio').toString(),
@@ -82,11 +70,8 @@ class PublicChannel {
       languageCode: json['languageCode']?.toString() ?? '',
       languageLabel: json['languageLabel']?.toString() ?? '',
       webrtcEnabled: json['webrtcEnabled'] != false,
-      hlsEnabled: json['hlsEnabled'] == true,
-      hlsUrl: parsedHlsUrl,
       icecastFallbackUrl: json['icecastFallbackUrl']?.toString() ?? '',
       listenerTokenMode: json['listenerTokenMode']?.toString() ?? '',
-      recommendedTransport: json['recommendedTransport']?.toString(),
       speakerPageEnabled: json['speakerPageEnabled'] != false,
       speakerPasswordEnabled: json['speakerPasswordEnabled'] == true,
       transportStatus: json['transportStatus']?.toString(),
@@ -155,35 +140,4 @@ Map<String, dynamic> _asStringKeyedMap(dynamic value) {
     return Map<String, dynamic>.from(value);
   }
   return const {};
-}
-
-class HlsStatus {
-  const HlsStatus({
-    required this.active,
-    required this.url,
-    required this.status,
-    this.reason,
-  });
-
-  final bool active;
-  final Uri? url;
-  final String status;
-  final String? reason;
-
-  factory HlsStatus.fromJson(Map<String, dynamic> json, Uri serverUrl) {
-    final rawUrl = json['url']?.toString();
-    Uri? parsedUrl;
-    if (rawUrl != null && rawUrl.isNotEmpty) {
-      final candidate = Uri.parse(rawUrl);
-      parsedUrl =
-          candidate.hasScheme ? candidate : serverUrl.resolveUri(candidate);
-    }
-
-    return HlsStatus(
-      active: json['active'] == true,
-      url: parsedUrl,
-      status: json['status']?.toString() ?? 'stopped',
-      reason: json['reason']?.toString(),
-    );
-  }
 }

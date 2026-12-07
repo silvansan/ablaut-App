@@ -7,7 +7,6 @@ import '../models/listener_link.dart';
 import '../models/public_channel.dart';
 import '../services/android_power_service.dart';
 import '../services/favorites_service.dart';
-import '../services/hls_service.dart';
 import '../services/livekit_playback_controller.dart';
 import '../services/livekit_service.dart';
 import '../services/stream_connection_service.dart';
@@ -35,58 +34,28 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  final _hlsService = HlsService();
   final _powerService = const AndroidPowerService();
   final _favoritesService = const FavoritesService();
   final _sessionCoordinator = const ListenerSessionCoordinator();
-  late final AblautAudioHandler _audioHandler;
   late String? _listenerSessionToken;
   late final LiveKitPlaybackController _webRtcController;
 
-  StreamSubscription<AblautPlaybackSnapshot>? _snapshotSubscription;
   StreamSubscription<LiveKitPlaybackSnapshot>? _webrtcSnapshots;
-
-  StreamTransportMode _transport = StreamTransportMode.webRtc;
-
-  bool _checkingHls = false;
-  String _status = 'Ready';
-  Uri? _streamUrl;
 
   late LiveKitPlaybackSnapshot _webrtcSnap;
 
   bool _webrtcBusy = false;
-  bool _playing = false;
   bool _batteryOptimizationIgnored = true;
   bool _savingFavorite = false;
   bool _favoriteSaved = false;
   bool _allowPop = false;
   DateTime? _lastBackPressedAt;
 
-  Future<void>? _transportSwitchGate;
-
   @override
   void initState() {
     super.initState();
     _listenerSessionToken = widget.listenerSessionToken;
-    _audioHandler = AblautAudioService.instance.handler;
     _webRtcController = AblautAudioService.instance.webRtcController;
-
-    _snapshotSubscription = _audioHandler.snapshots.listen((snapshot) {
-      if (!mounted) {
-        return;
-      }
-      if (_transport != StreamTransportMode.hls) {
-        return;
-      }
-      setState(() {
-        _status = snapshot.displayText;
-        _playing = snapshot.playing;
-      });
-    });
-
-    final hlsBaseline = _audioHandler.snapshot;
-    _status = hlsBaseline.displayText;
-    _playing = hlsBaseline.playing;
 
     _webrtcSnapshots = _webRtcController.snapshots.listen((snapshot) {
       if (!mounted) {
@@ -98,53 +67,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     _checkBatteryOptimization(showPrompt: true);
     _loadFavoriteState();
-    _refreshHls();
   }
 
   @override
   void dispose() {
-    _snapshotSubscription?.cancel();
     _webrtcSnapshots?.cancel();
     unawaited(_webRtcController.disconnect());
     super.dispose();
-  }
-
-  Future<void> _switchTransport(StreamTransportMode next) async {
-    if (next == _transport) {
-      return;
-    }
-    final previous = _transport;
-    setState(() => _transport = next);
-
-    final gate = _transportSwitchGate = _mutePreviousTransport(previous);
-    try {
-      await gate;
-    } catch (error, stack) {
-      developer.log(
-        'Transport switch cleanup failed.',
-        name: 'ablaut.UI',
-        error: error,
-        stackTrace: stack,
-      );
-    } finally {
-      if (identical(_transportSwitchGate, gate)) {
-        _transportSwitchGate = null;
-      }
-    }
-
-    if (next == StreamTransportMode.hls) {
-      final snap = _audioHandler.snapshot;
-      if (mounted) {
-        setState(() {
-          _status = snap.displayText;
-          _playing = snap.playing;
-        });
-      }
-    } else if (mounted) {
-      setState(() {
-        _webrtcSnap = _webRtcController.snapshot;
-      });
-    }
   }
 
   Future<void> _loadFavoriteState() async {
@@ -222,112 +151,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
   }
 
-  Future<void> _mutePreviousTransport(StreamTransportMode previous) async {
-    if (previous == StreamTransportMode.webRtc) {
-      await _webRtcController.disconnect(keepSession: true);
-      return;
-    }
-    await _audioHandler.pause();
-    if (mounted) {
-      setState(() => _playing = false);
-    }
-  }
-
-  Future<void> _refreshHls() async {
-    setState(() {
-      _checkingHls = true;
-      if (_transport == StreamTransportMode.hls) {
-        _status = 'Checking stream...';
-      }
-    });
-
-    try {
-      final summary = await _hlsService.summarizePublicStream(
-        serverUrl: widget.link.serverUrl,
-        channel: widget.channelContext.channel,
-      );
-      developer.log(
-        'HLS summary: url=${summary.playableUrl}, status=${summary.statusSummary}.',
-        name: 'ablaut.UI',
-      );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _streamUrl = summary.playableUrl;
-        if (_transport == StreamTransportMode.hls) {
-          _status = summary.statusSummary;
-        }
-      });
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        if (_transport == StreamTransportMode.hls) {
-          _status = error.toString();
-        }
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _checkingHls = false);
-      }
-    }
-  }
-
-  Future<void> _togglePlayback() async {
-    if (_transport == StreamTransportMode.webRtc) {
-      await _toggleWebRtcPlayback();
-      return;
-    }
-
-    if (_playing) {
-      await _audioHandler.pause();
-      if (mounted) {
-        setState(() => _status = 'Paused');
-      }
-      return;
-    }
-
-    if (_streamUrl == null) {
-      await _refreshHls();
-    }
-
-    final url = _streamUrl;
-    if (url == null) {
-      setState(
-        () => _status =
-            'HLS is not running yet. Ask the speaker to start publishing.',
-      );
-      return;
-    }
-
-    try {
-      setState(() => _status = 'Connecting...');
-      await _audioHandler.playChannel(
-        AblautStreamRequest(
-          link: widget.link,
-          channelContext: widget.channelContext,
-        ),
-      );
-      if (mounted) {
-        setState(() => _status = 'Playing');
-      }
-    } catch (error, stackTrace) {
-      developer.log(
-        'Unable to start playback from player screen.',
-        name: 'ablaut.UI',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      if (mounted) {
-        setState(
-          () => _status = 'Audio stream not available. Try reconnecting.',
-        );
-      }
-    }
-  }
-
   Future<void> _toggleWebRtcPlayback() async {
     if (_webrtcBusy) {
       return;
@@ -399,22 +222,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  Future<void> _switchToHlsAfterWebRtcFailure() async {
-    await _switchTransport(StreamTransportMode.hls);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Switched to HLS. Press play to start audio.'),
-        ),
-      );
-    }
-  }
-
-  Future<void> _tryWebRtcFromHls() async {
-    await _switchTransport(StreamTransportMode.webRtc);
-    await _toggleWebRtcPlayback();
-  }
-
   Future<void> _connectWebRtc() {
     return _webRtcController.connect(
       link: widget.link,
@@ -480,21 +287,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   String get _primaryStatusLine {
-    if (_transport == StreamTransportMode.webRtc) {
-      return _webrtcSnap.message ??
-          _webrtcSnap.lastErrorDetail ??
-          'WebRTC ready.';
-    }
-    return _status;
+    return _webrtcSnap.message ?? _webrtcSnap.lastErrorDetail ?? 'Ready to listen.';
   }
 
   bool get _playDisabled {
-    if (_transport == StreamTransportMode.webRtc) {
-      return _webrtcBusy ||
-          _webrtcSnap.phase == StreamConnectionPhase.connecting ||
-          _webrtcSnap.phase == StreamConnectionPhase.reconnecting;
-    }
-    return _checkingHls;
+    return _webrtcBusy ||
+        _webrtcSnap.phase == StreamConnectionPhase.connecting ||
+        _webrtcSnap.phase == StreamConnectionPhase.reconnecting;
   }
 
   bool get _webrtcPlayIconOn {
@@ -571,32 +370,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
               Text(event.description),
             ],
             const SizedBox(height: 16),
-            SegmentedButton<StreamTransportMode>(
-              segments: const [
-                ButtonSegment<StreamTransportMode>(
-                  value: StreamTransportMode.webRtc,
-                  label: Text('WebRTC'),
-                  icon: Icon(Icons.bolt_rounded),
-                ),
-                ButtonSegment<StreamTransportMode>(
-                  value: StreamTransportMode.hls,
-                  label: Text('HLS'),
-                  icon: Icon(Icons.stream_rounded),
-                ),
-              ],
-              selected: <StreamTransportMode>{_transport},
-              onSelectionChanged: (modes) async {
-                final next = modes.first;
-                await _switchTransport(next);
-              },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _transport == StreamTransportMode.webRtc
-                  ? 'Default: lowest latency via LiveKit.'
-                  : 'Higher latency but ideal for locking the screen.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
             const SizedBox(height: 18),
             Card(
               child: Padding(
@@ -624,8 +397,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                       label: Text(_favoriteSaved ? 'Saved' : 'Save favorite'),
                     ),
-                    if (_transport == StreamTransportMode.webRtc &&
-                        _webrtcSnap.phase == StreamConnectionPhase.failed &&
+                    if (_webrtcSnap.phase == StreamConnectionPhase.failed &&
                         (_webrtcSnap.lastErrorDetail ?? '').isNotEmpty) ...[
                       const SizedBox(height: 8),
                       DecoratedBox(
@@ -644,28 +416,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: _webrtcBusy
-                            ? null
-                            : () {
-                                unawaited(_switchToHlsAfterWebRtcFailure());
-                              },
-                        icon: const Icon(Icons.stream_rounded),
-                        label: const Text('Switch to HLS'),
-                      ),
-                    ],
-                    if (_transport == StreamTransportMode.hls) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _webrtcBusy
-                            ? null
-                            : () {
-                                unawaited(_tryWebRtcFromHls());
-                              },
-                        icon: const Icon(Icons.bolt_rounded),
-                        label: const Text('Try WebRTC again'),
                       ),
                     ],
                     if (!_batteryOptimizationIgnored) ...[
@@ -710,60 +460,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    if (_transport == StreamTransportMode.hls)
-                      StreamBuilder<AblautPlaybackSnapshot>(
-                        stream: _audioHandler.snapshots,
-                        initialData: _audioHandler.snapshot,
-                        builder: (context, snapshot) {
-                          final playing = snapshot.data?.playing ?? _playing;
-                          final hlsPhase = StreamConnectionService.phaseForHls(
-                            snapshot.data?.status ??
-                                AblautPlaybackStatus.idle,
-                          );
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  'HLS • ${_phaseLabel(hlsPhase)}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              FilledButton.icon(
-                                onPressed:
-                                    _playDisabled ? null : _togglePlayback,
-                                icon: Icon(
-                                  playing ? Icons.pause : Icons.play_arrow,
-                                ),
-                                label: Text(playing ? 'Pause' : 'Play'),
-                              ),
-                            ],
-                          );
-                        },
-                      )
-                    else
-                      Column(
+                    Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'WebRTC • ${_phaseLabel(_webrtcSnap.phase)}',
+                              _phaseLabel(_webrtcSnap.phase),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
                           const SizedBox(height: 10),
                           FilledButton.icon(
-                            onPressed: _playDisabled ? null : _togglePlayback,
+                            onPressed: _playDisabled ? null : _toggleWebRtcPlayback,
                             icon: Icon(
                               _webrtcPlayIconOn
                                   ? Icons.pause
                                   : Icons.play_arrow,
                             ),
                             label: Text(
-                                _webrtcPlayIconOn ? 'Pause' : 'Play WebRTC'),
+                                _webrtcPlayIconOn ? 'Pause' : 'Play'),
                           ),
                           if (_webrtcSnap.livekitRoomConnected) ...[
                             const SizedBox(height: 8),
@@ -782,17 +498,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
-                      onPressed: (_checkingHls || _webrtcBusy)
+                      onPressed: _webrtcBusy
                           ? null
                           : () async {
-                              if (_transport == StreamTransportMode.webRtc) {
-                                await _webRtcController.disconnect(
-                                  keepSession: true,
-                                );
-                                await _toggleWebRtcPlayback();
-                                return;
-                              }
-                              await _refreshHls();
+                              await _webRtcController.disconnect(
+                                keepSession: true,
+                              );
+                              await _toggleWebRtcPlayback();
                             },
                       icon: const Icon(Icons.refresh),
                       label: const Text('Reconnect'),

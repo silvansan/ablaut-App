@@ -51,10 +51,10 @@ class LiveKitPlaybackSnapshot {
 
 /// Lowest-latency LiveKit subscriber session for ablaut channels.
 ///
-/// Background audio: unlike HLS routed through audio_service / just_audio,
-/// LiveKit follows WebRTC's audio pipeline. Platforms may suspend or mute
-/// WebRTC when backgrounded unless a foreground service manages the session,
-/// unlike the [audio_service]/HLS path. Behavior here is **best-effort only**.
+/// Background audio: LiveKit follows WebRTC's audio pipeline. Platforms may
+/// suspend or mute WebRTC when backgrounded unless a foreground service
+/// manages the session, which is what [AblautAudioHandler] is for. Behavior
+/// here is **best-effort only**.
 class LiveKitService {
   LiveKitService({AblautApiClient api = const AblautApiClient()})
       : _api = api;
