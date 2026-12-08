@@ -43,7 +43,8 @@ Older link formats still work, including legacy `/e/.../listen` URLs and `unders
 - Save favorite channels and reopen them from the home screen.
 - Save a whole event from its language list. A saved event opens its channel list, and any of its channels you also saved show inside it as one-tap shortcuts.
 - Password-protected listener channels (verify with the event listener password, then reconnect with a saved session).
-- Low-latency WebRTC (LiveKit) playback with HLS fallback when the server provides it.
+- Low-latency WebRTC (LiveKit) playback.
+- Stage video on channels that publish it, shown while the app is open and dropped when the screen goes off so only the audio keeps using data.
 - Android media notification controls for play, pause, and mute.
 - Pause automatically when headphones or Bluetooth disconnect.
 - **Speaker mode:** publish your microphone to a channel, mute and unmute, with speaker-password support. The app asks for microphone permission only when you start.

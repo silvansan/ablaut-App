@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
+// Narrowed on purpose: livekit_client exports ConnectionState, which collides
+// with the one from material.dart.
+import 'package:livekit_client/livekit_client.dart'
+    show RemoteVideoTrack, VideoTrackRenderer, VideoViewFit;
 
 import '../models/listener_link.dart';
 import '../models/public_channel.dart';
@@ -33,7 +37,8 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> {
+class _PlayerScreenState extends State<PlayerScreen>
+    with WidgetsBindingObserver {
   final _powerService = const AndroidPowerService();
   final _favoritesService = const FavoritesService();
   final _sessionCoordinator = const ListenerSessionCoordinator();
@@ -41,8 +46,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final LiveKitPlaybackController _webRtcController;
 
   StreamSubscription<LiveKitPlaybackSnapshot>? _webrtcSnapshots;
+  StreamSubscription<RemoteVideoTrack?>? _videoTracks;
 
   late LiveKitPlaybackSnapshot _webrtcSnap;
+
+  RemoteVideoTrack? _videoTrack;
 
   bool _webrtcBusy = false;
   bool _batteryOptimizationIgnored = true;
@@ -54,6 +62,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _listenerSessionToken = widget.listenerSessionToken;
     _webRtcController = AblautAudioService.instance.webRtcController;
 
@@ -65,15 +74,47 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     _webrtcSnap = _webRtcController.snapshot;
 
+    _videoTracks = _webRtcController.videoTracks.listen((track) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _videoTrack = track);
+    });
+    _videoTrack = _webRtcController.videoTrack;
+
     _checkBatteryOptimization(showPrompt: true);
     _loadFavoriteState();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _webrtcSnapshots?.cancel();
+    _videoTracks?.cancel();
     unawaited(_webRtcController.disconnect());
     super.dispose();
+  }
+
+  /// Keeps the stage camera off whenever nobody can see it.
+  ///
+  /// Audio carries on regardless — that is the point of the app. Only `resumed`
+  /// counts as visible, and `inactive` is deliberately ignored: it fires for
+  /// transient things like the notification shade or an incoming call, and
+  /// re-subscribing a camera on each of those would cost more than it saves.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_webRtcController.setVideoWanted(true));
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        unawaited(_webRtcController.setVideoWanted(false));
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   Future<void> _loadFavoriteState() async {
@@ -370,6 +411,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
               Text(event.description),
             ],
             const SizedBox(height: 16),
+            if (_videoTrack != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: ColoredBox(
+                    color: Colors.black,
+                    child: VideoTrackRenderer(
+                      _videoTrack!,
+                      fit: VideoViewFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Video stops while the screen is off, so only the audio keeps '
+                'using data.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
             const SizedBox(height: 18),
             Card(
               child: Padding(

@@ -1,3 +1,5 @@
+import 'package:livekit_client/livekit_client.dart' show RemoteVideoTrack;
+
 import '../models/listener_link.dart';
 import '../models/public_channel.dart';
 import 'livekit_service.dart';
@@ -15,6 +17,10 @@ class LiveKitPlaybackController {
   Stream<LiveKitPlaybackSnapshot> get snapshots => _liveKitService.snapshots;
 
   LiveKitPlaybackSnapshot get snapshot => _liveKitService.snapshot;
+
+  Stream<RemoteVideoTrack?> get videoTracks => _liveKitService.videoTracks;
+
+  RemoteVideoTrack? get videoTrack => _liveKitService.videoTrack;
 
   ListenerLink? get activeLink => _activeLink;
 
@@ -76,6 +82,9 @@ class LiveKitPlaybackController {
       message: 'Playback paused because audio output disconnected.',
     );
   }
+
+  Future<void> setVideoWanted(bool wanted) =>
+      _liveKitService.setVideoWanted(wanted);
 
   Future<void> setMuted(bool muted) => _liveKitService.setMuted(muted);
 
