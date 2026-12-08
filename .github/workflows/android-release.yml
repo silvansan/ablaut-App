@@ -22,6 +22,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pinned for the same reason as in android.yml: the runner's default JDK
+      # reports a four-component version (25.0.5.1), and the Kotlin DSL's
+      # IntelliJ-derived JavaVersion.parse rejects it. Gradle then fails with
+      # the version string as its entire error message, which says nothing
+      # about Java. Without this the release build fails while android.yml,
+      # which already pins, passes.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
