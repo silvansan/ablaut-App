@@ -13,7 +13,7 @@ class AblautLinkParser {
       throw const FormatException('Enter a complete link, including https://.');
     }
 
-    if (uri.scheme == 'undersound') {
+    if (uri.scheme == 'ablaut') {
       return _parseCustomScheme(uri);
     }
 

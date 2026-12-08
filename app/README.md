@@ -24,7 +24,7 @@ The response includes an `access` block. When `listenerPasswordRequired` is true
 
 and sends the returned `listenerSessionToken` to the listener-token endpoint (body field and/or `X-Ablaut-Listener-Session` header).
 
-Legacy listener URL shapes remain supported (`/listen/...`, `/listener/...`, `/listen/{event}` for event directories, `/e/.../listen`, `undersound://`).
+Older listener URL shapes remain supported (`/listen/...`, `/listener/...`, `/listen/{event}` for event directories, `/e/.../listen`), as does the `ablaut://` scheme.
 
 ### LAN HTTP listener links
 
@@ -39,8 +39,8 @@ Studio deployments often use plain `http://192.168.x.x:3000/listen/...` QR codes
 
 | Platform | Scheme |
 |----------|--------|
-| iOS | `undersound://` registered in `Info.plist` |
-| Android | `undersound://` intent filter in `AndroidManifest.xml` |
+| iOS | `ablaut://` registered in `Info.plist` |
+| Android | `ablaut://` intent filter in `AndroidManifest.xml` |
 
 Paste a listener URL manually or scan a QR code if the deep link is not routed automatically on your device.
 
@@ -84,7 +84,9 @@ Outputs:
 - `build/app/outputs/flutter-apk/app-release.apk`
 - `build/app/outputs/bundle/release/app-release.aab`
 
-The Android **applicationId** stays `com.undersound.mobile` (legacy package id) so existing installs can upgrade in place. The visible app name is **ablaut**. Native code uses the `com.ablaut.mobile` namespace.
+The Android **applicationId** is `com.ablaut.mobile`, matching the namespace and the iOS bundle ID. The visible app name is **ablaut**.
+
+> **Upgrading from a build before 0.3.5:** the applicationId changed from `com.undersound.mobile`, so Android treats this as a different app. Existing sideloaded installs cannot upgrade in place — uninstall the old app first, or both will appear side by side. Saved channels do not carry over. If you use Firebase, add `com.ablaut.mobile` as a new Android app in the console and replace your local `google-services.json` (it is not committed to this repo).
 
 ### iOS (iPhone and iPad)
 
@@ -120,7 +122,7 @@ For CI or `xcodebuild` export, copy `ios/ExportOptions.plist.example` to `ios/Ex
 - Privacy: declare camera and photo library use (QR scan / gallery import). No tracking.
 - Export compliance: app uses standard HTTPS only (`ITSAppUsesNonExemptEncryption` is false in `Info.plist`).
 - Background **audio** is enabled for lock-screen playback.
-- Legacy `undersound://` links are registered as a URL scheme for deep links.
+- `ablaut://` is registered as a URL scheme for deep links.
 
 **Simulator / device dev**
 

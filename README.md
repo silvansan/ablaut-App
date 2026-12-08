@@ -33,7 +33,7 @@ The app reads the same links the server puts in its QR codes:
 
 Events with **Private links** turned on use random codes in place of the event and channel names; the app handles both. If you use Private links, run ablaut-Studio **0.5.1 or later**: earlier versions printed broken links for channels added after Private links was turned on.
 
-Older link formats still work, including legacy `/e/.../listen` URLs and `undersound://` deep links.
+Older link formats still work, including `/e/.../listen` URLs. `ablaut://` deep links are also recognised.
 
 ## Features
 
