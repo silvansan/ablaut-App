@@ -126,13 +126,17 @@ Requires a Mac with Xcode 15+ and an [Apple Developer](https://developer.apple.c
 
 **Archive for App Store / TestFlight**
 
+Releases are built and uploaded by CI — see [docs/IOS_RELEASE.md](../docs/IOS_RELEASE.md) for the workflow, the secrets it needs and their exact formats. A `v*` tag runs it, as does Actions → TestFlight → Run workflow.
+
+To archive by hand instead:
+
 ```bash
 flutter build ipa --release
 ```
 
 Or in Xcode: **Product → Archive**, then distribute via Organizer.
 
-For CI or `xcodebuild` export, copy `ios/ExportOptions.plist.example` to `ios/ExportOptions.plist`, set your `teamID`, and pass it to `xcodebuild -exportArchive`.
+For a local `xcodebuild` export, copy `ios/ExportOptions.plist.example` to `ios/ExportOptions.plist`, set your `teamID`, and pass it to `xcodebuild -exportArchive`. CI writes its own copy of that file from the `APPLE_TEAM_ID` secret.
 
 **App Store Connect checklist**
 
