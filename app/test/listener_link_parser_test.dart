@@ -67,7 +67,7 @@ void main() {
     expect(link.channelSlug, 'fr');
   });
 
-  test('parses legacy undersound:// listener URLs without requiring token data',
+  test('parses /e/<event>/<channel>/listen URLs without requiring token data',
       () {
     final link = ListenerLinkParser.parse(
       'https://voice.example.com/e/default-event/English/listen?token=abc123',
@@ -90,7 +90,7 @@ void main() {
 
   test('parses custom app scheme URLs', () {
     final link = ListenerLinkParser.parse(
-      'undersound://listen?server=https://voice.example.com&event=default-event&channel=FR',
+      'ablaut://listen?server=https://voice.example.com&event=default-event&channel=FR',
     );
 
     expect(link.serverUrl.toString(), 'https://voice.example.com');
@@ -100,7 +100,7 @@ void main() {
 
   test('parses custom app scheme speaker URLs', () {
     final link = ListenerLinkParser.parse(
-      'undersound://listen?server=https://voice.example.com&event=default-event&channel=FR&mode=speak',
+      'ablaut://listen?server=https://voice.example.com&event=default-event&channel=FR&mode=speak',
     );
 
     expect(link.isSpeaker, isTrue);
