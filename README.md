@@ -22,7 +22,7 @@ This repo is the **mobile** companion for the **[ablaut server](https://github.c
 
 | Repo | Role |
 |------|------|
-| [ablaut-Studio](https://github.com/silvansan/ablaut-Studio) | ablaut server — dashboard, LiveKit/HLS publishing |
+| [ablaut-Studio](https://github.com/silvansan/ablaut-Studio) | ablaut server — dashboard, LiveKit publishing |
 | [ablaut-App](https://github.com/silvansan/ablaut-App) | Android / iOS listener and speaker app (this repo) |
 
 The app reads the same links the server puts in its QR codes:

@@ -4,7 +4,9 @@ Flutter listener client for [ablaut server](https://github.com/silvansan/ablaut-
 
 ## Playback
 
-On the player screen, **WebRTC (LiveKit)** is the default for the lowest latency while a LiveKit session is active. Switch to **HLS** for buffered HTTP playback via **audio_service** and **just_audio** when the server exposes LL-HLS egress (`channel.hlsUrl`) or an Icecast fallback URL.
+Playback is **WebRTC (LiveKit)** only, for the lowest latency. There is no buffered fallback transport and no transport switcher: the whole point of having an app rather than a browser tab is that WebRTC keeps running with the screen off, which is exactly what a buffered HTTP stream was there to work around.
+
+The notification controls come from **audio_service**, driven by the LiveKit session.
 
 LiveKit credentials come from **`POST /api/livekit/listener-token`**. The response may use `url`, `livekitUrl`, or `websocketUrl` for the signaling endpoint; this client accepts whichever field the server returns.
 
