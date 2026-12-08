@@ -75,13 +75,32 @@ class LiveKitService {
   bool _muted = false;
   Completer<void>? _connectCompleter;
 
+  StreamController<RemoteVideoTrack?>? _videoController;
+  RemoteVideoTrack? _videoTrack;
+
+  /// Whether the stage camera is worth paying for right now.
+  ///
+  /// Only the screen can answer that, so [PlayerScreen] drives it from the app
+  /// lifecycle. It starts true because a listener who has just tapped play is
+  /// looking at the screen.
+  bool _videoWanted = true;
+
   Stream<LiveKitPlaybackSnapshot> get snapshots {
     final c = _snapshotController ??=
         StreamController<LiveKitPlaybackSnapshot>.broadcast();
     return c.stream;
   }
 
+  /// The stage camera track, or null when there is none or it is not wanted.
+  Stream<RemoteVideoTrack?> get videoTracks {
+    final c = _videoController ??=
+        StreamController<RemoteVideoTrack?>.broadcast();
+    return c.stream;
+  }
+
   LiveKitPlaybackSnapshot get snapshot => _snapshot;
+
+  RemoteVideoTrack? get videoTrack => _videoTrack;
 
   Future<void> connect({
     required ListenerLink link,
@@ -167,6 +186,29 @@ class LiveKitService {
     await disconnect();
     await _snapshotController?.close();
     _snapshotController = null;
+    await _videoController?.close();
+    _videoController = null;
+  }
+
+  /// Turns the stage camera subscription on or off.
+  ///
+  /// Audio is deliberately untouched: the whole point of the app is that the
+  /// stream keeps playing with the screen off, and video is the only part worth
+  /// dropping when nobody can see it. Unsubscribing is what stops the bytes —
+  /// leaving the track subscribed and simply not drawing it would still cost
+  /// the listener a gigabyte an hour on mobile data.
+  Future<void> setVideoWanted(bool wanted) async {
+    if (_videoWanted == wanted) {
+      return;
+    }
+
+    _videoWanted = wanted;
+    developer.log(
+      wanted ? 'Stage video wanted.' : 'Stage video dropped.',
+      name: 'ablaut.WebRTC',
+    );
+
+    await _applyVideoSubscription();
   }
 
   Future<void> setMuted(bool muted) async {
@@ -319,12 +361,30 @@ class LiveKitService {
       return;
     }
 
+    if (event is TrackUnsubscribedEvent) {
+      if (event.publication.kind == TrackType.VIDEO) {
+        _setVideoTrack(null);
+      }
+
+      return;
+    }
+
     if (event is TrackSubscribedEvent) {
       developer.log(
         'Track subscribed: ${event.participant.identity} (${event.track.kind}).',
         name: 'ablaut.WebRTC',
       );
-      await _bootstrapAudioTrack(event.track);
+
+      final track = event.track;
+
+      if (track is RemoteVideoTrack) {
+        // Either show it or hand it straight back, depending on whether
+        // anybody is looking at the screen.
+        await _applyVideoSubscription();
+        return;
+      }
+
+      await _bootstrapAudioTrack(track);
 
       if (_snapshot.livekitRoomConnected) {
         final hasAudio = remoteAudioPresent(room);
@@ -404,6 +464,60 @@ class LiveKitService {
         }
       }
     }
+
+    await _applyVideoSubscription();
+  }
+
+  /// Brings every stage camera publication in line with [_videoWanted].
+  ///
+  /// The room connects with autoSubscribe, so the camera arrives whether or not
+  /// it is wanted and the server keeps sending until it is told to stop.
+  Future<void> _applyVideoSubscription() async {
+    final room = _room;
+
+    if (room == null) {
+      return;
+    }
+
+    RemoteVideoTrack? found;
+
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        try {
+          if (_videoWanted) {
+            if (!publication.subscribed) {
+              await publication.subscribe();
+            }
+
+            final track = publication.track;
+
+            if (track is RemoteVideoTrack) {
+              found ??= track;
+            }
+          } else if (publication.subscribed) {
+            await publication.unsubscribe();
+          }
+        } catch (error, stackTrace) {
+          developer.log(
+            'Failed to change stage video subscription.',
+            name: 'ablaut.WebRTC',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+    }
+
+    _setVideoTrack(_videoWanted ? found : null);
+  }
+
+  void _setVideoTrack(RemoteVideoTrack? track) {
+    if (_videoTrack == track) {
+      return;
+    }
+
+    _videoTrack = track;
+    _videoController?.add(track);
   }
 
   String _humanizeLiveKitError(Object error) {
@@ -439,6 +553,7 @@ class LiveKitService {
 
   Future<void> _shutdownRoomOnly() async {
     await _tearDownListeners();
+    _setVideoTrack(null);
     final room = _room;
     if (room == null) {
       return;

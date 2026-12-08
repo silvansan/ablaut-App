@@ -35,6 +35,22 @@ Studio deployments often use plain `http://192.168.x.x:3000/listen/...` QR codes
 | Android | Cleartext HTTP is allowed via `android/app/src/main/res/xml/network_security_config.xml`. Prefer HTTPS in production. |
 | iOS | `NSAllowsLocalNetworking` is enabled in `ios/Runner/Info.plist` for local-network HTTP. Prefer HTTPS in production. |
 
+### Stage video
+
+Channels with **Stage video** enabled in ablaut-Studio publish a camera track next to the audio. The app renders it on the player screen when it is there, and no channel is required to have it.
+
+The subscription follows the app lifecycle, in `lib/screens/player_screen.dart`:
+
+| Lifecycle state | Stage video |
+|----------------|-------------|
+| `resumed` | subscribed and rendered |
+| `paused`, `hidden`, `detached` | unsubscribed |
+| `inactive` | left alone |
+
+`inactive` is ignored on purpose. It fires for the notification shade and incoming calls, and re-subscribing a camera on each of those would cost more than it saves.
+
+**Audio is never affected.** Background playback with the screen off is the reason the app exists; only video is dropped. `LiveKitService.setVideoWanted` does the work, and it unsubscribes rather than just hiding the view — the room connects with `autoSubscribe`, so the server keeps sending the camera until it is explicitly told not to. Leaving it subscribed and undrawn would cost a listener roughly a gigabyte an hour on mobile data for frames nobody sees.
+
 ### Deep links
 
 | Platform | Scheme |
