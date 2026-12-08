@@ -1,0 +1,156 @@
+name: TestFlight
+
+# Manual: Actions > TestFlight > Run workflow.
+# Automatic: every v* tag, alongside the Android release.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-ipa:
+    name: Signed IPA -> TestFlight
+    runs-on: macos-latest
+    # The Flutter project lives in app/, not at the repo root, exactly as in
+    # android-release.yml and ios.yml. Without this every flutter command here
+    # runs where there is no pubspec.yaml.
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The two private files cannot be committed, so the repo may legitimately
+      # be without them. Skip rather than fail: a v* tag must still be able to
+      # produce an Android release without this job painting the run red.
+      - name: Check signing secrets
+        id: check
+        env:
+          CERTIFICATE: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          PROFILE: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+        run: |
+          missing=""
+          [ -z "$CERTIFICATE" ] && missing="$missing BUILD_CERTIFICATE_BASE64"
+          [ -z "$PRIVATE_KEY" ] && missing="$missing APPSTORE_API_PRIVATE_KEY"
+          [ -z "$PROFILE" ] && missing="$missing BUILD_PROVISION_PROFILE_BASE64"
+
+          if [ -n "$missing" ]; then
+            echo "::warning::Skipping TestFlight upload. Not set:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Xcode
+        if: steps.check.outputs.ready == 'true'
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Set up Flutter
+        if: steps.check.outputs.ready == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Pinned to match android.yml, android-release.yml and ios.yml. An
+          # unpinned stable channel means the release build can break from a
+          # Flutter release nobody here asked for.
+          flutter-version: 3.44.6
+          cache: true
+
+      - name: Install dependencies
+        if: steps.check.outputs.ready == 'true'
+        run: flutter pub get
+
+      # altool looks for the key by name in ~/private_keys, among a few other
+      # fixed locations. The secret holds the raw .p8 text, newlines and
+      # BEGIN/END lines included, so it is written out verbatim.
+      - name: Install App Store Connect API key
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/private_keys
+          printf '%s' "$API_PRIVATE_KEY" > ~/private_keys/AuthKey_${API_KEY_ID}.p8
+
+      - name: Import distribution certificate
+        if: steps.check.outputs.ready == 'true'
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          p12-password: ${{ secrets.P12_PASSWORD }}
+
+      - name: Install provisioning profile
+        if: steps.check.outputs.ready == 'true'
+        env:
+          PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+        run: |
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo -n "$PROVISION_PROFILE_BASE64" | base64 --decode \
+            > "$HOME/Library/MobileDevice/Provisioning Profiles/app.mobileprovision"
+
+      # manageAppVersionAndBuildNumber is false, so App Store Connect takes the
+      # build number from pubspec.yaml as-is. It rejects a build number it has
+      # already seen, so the +N in `version: x.y.z+N` must go up for every
+      # upload, even a re-upload of the same version.
+      - name: Create ExportOptions.plist
+        if: steps.check.outputs.ready == 'true'
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > ios/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadBitcode</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Build signed IPA
+        if: steps.check.outputs.ready == 'true'
+        run: flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
+
+      # Kept even when the upload fails, so a rejected upload does not mean
+      # rebuilding to get the artifact back. The path is relative to the repo
+      # root: upload-artifact does not honour defaults.run.working-directory.
+      - name: Save IPA artifact
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-ipa
+          path: app/build/ios/ipa/*.ipa
+          if-no-files-found: error
+
+      - name: Upload to TestFlight
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          IPA_PATH=$(ls build/ios/ipa/*.ipa | head -n 1)
+          echo "Uploading $IPA_PATH"
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_PATH" \
+            --apiKey "$API_KEY_ID" \
+            --apiIssuer "$API_ISSUER_ID"
