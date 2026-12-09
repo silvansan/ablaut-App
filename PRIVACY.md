@@ -95,3 +95,6 @@ Questions about this policy: **<add a contact email here before submitting>**
 
 For questions about a particular event's audio or server, contact that event's
 organisers — they operate the server, not the makers of this app.
+
+The App Store privacy label for this app, and the reasoning behind each
+answer, is recorded in [docs/APP_PRIVACY.md](docs/APP_PRIVACY.md).
