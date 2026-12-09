@@ -57,6 +57,8 @@ ablaut is built for listening to live event audio. The app does not add advertis
 
 Camera access is used only for QR scanning. Microphone access is used only in speaker mode, while you publish. Listener passwords can be stored locally on your device (encrypted) so you do not have to re-enter them for saved favorites.
 
+The full policy is in [PRIVACY.md](PRIVACY.md), which is the URL given to the App Store.
+
 ## Development
 
 See [app/README.md](app/README.md) for Flutter setup, Android/iOS release builds, and API notes.
