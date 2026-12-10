@@ -12,7 +12,7 @@ App Store Connect > the app > **App Privacy**.
 
 | Field | Value |
 | --- | --- |
-| Privacy Policy URL | `https://github.com/silvansan/ablaut-App/blob/main/PRIVACY.md` |
+| Privacy Policy URL | `https://github.com/ablaut-live/ablaut-App/blob/main/PRIVACY.md` |
 | User Privacy Choices URL | leave empty — optional, and there is nothing to choose |
 | Do you or your third-party partners collect data from this app? | **No** |
 

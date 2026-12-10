@@ -2,15 +2,24 @@
 
 # ablaut-App
 
-ablaut lets listeners join live translated audio from an [ablaut server](https://github.com/silvansan/ablaut-Studio) deployment, and lets translators publish their voice from the same app.
+ablaut lets listeners join live translated audio from an [ablaut server](https://github.com/ablaut-live/ablaut-Studio) deployment, and lets translators publish their voice from the same app.
 
 Scan an ablaut QR code, open a saved favorite, or paste a link, then listen through your phone or Bluetooth headphones. Scan a speaker QR code instead to publish your microphone to a channel.
 
+## ablaut repositories
+
+| Repository | What it is |
+| --- | --- |
+| [ablaut-Studio](https://github.com/ablaut-live/ablaut-Studio) | The server: events, channels, listener and speaker links, QR codes |
+| **[ablaut-App](https://github.com/ablaut-live/ablaut-App)** (this repository) | Android and iOS app for listeners and speakers |
+| [ablaut-VST3](https://github.com/ablaut-live/ablaut-VST3) | VST3 plugin for vMix: send and receive ablaut audio |
+| [ablaut-companion](https://github.com/ablaut-live/ablaut-companion) | Windows tray app: send and receive ablaut audio next to vMix, with Windows audio or ASIO |
+
 ## Download (Android)
 
-Install the latest APK from [GitHub Releases](https://github.com/silvansan/ablaut-App/releases/latest):
+Install the latest APK from [GitHub Releases](https://github.com/ablaut-live/ablaut-App/releases/latest):
 
-**[Download app-release.apk](https://github.com/silvansan/ablaut-App/releases/latest/download/app-release.apk)**
+**[Download app-release.apk](https://github.com/ablaut-live/ablaut-App/releases/latest/download/app-release.apk)**
 
 After downloading, Android may ask you to allow installation from your browser or file manager. This app is distributed via GitHub (sideload), not the Google Play Store.
 
@@ -18,12 +27,7 @@ Older releases used different APK file names; the current release asset is alway
 
 ## Server
 
-This repo is the **mobile** companion for the **[ablaut server](https://github.com/silvansan/ablaut-Studio)**: host events, create language channels, and print listener and speaker QR codes there. The QR PDFs the server prints end with a QR code for downloading this app.
-
-| Repo | Role |
-|------|------|
-| [ablaut-Studio](https://github.com/silvansan/ablaut-Studio) | ablaut server — dashboard, LiveKit publishing |
-| [ablaut-App](https://github.com/silvansan/ablaut-App) | Android / iOS listener and speaker app (this repo) |
+This repo is the **mobile** companion for the **[ablaut server](https://github.com/ablaut-live/ablaut-Studio)**: host events, create language channels, and print listener and speaker QR codes there. The QR PDFs the server prints end with a QR code for downloading this app.
 
 The app reads the same links the server puts in its QR codes:
 
@@ -62,3 +66,7 @@ The full policy is in [PRIVACY.md](PRIVACY.md), which is the URL given to the Ap
 ## Development
 
 See [app/README.md](app/README.md) for Flutter setup, Android/iOS release builds, and API notes.
+
+## License
+
+GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`), the same for every ablaut repository. See [LICENSE](LICENSE).

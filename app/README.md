@@ -1,6 +1,6 @@
 # ablaut mobile app
 
-Flutter listener client for [ablaut server](https://github.com/silvansan/ablaut-Studio) deployments.
+Flutter listener client for [ablaut server](https://github.com/ablaut-live/ablaut-Studio) deployments.
 
 ## Playback
 
