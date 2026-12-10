@@ -39,6 +39,13 @@ jobs:
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
 
+      # App Review rejects a binary that references a private Apple API, and
+      # says so only after a review cycle. 0.3.5 (8) was rejected this way for
+      # a selector that came from a dependency, not from this app. Catch it
+      # here instead. See docs/IOS_RELEASE.md.
+      - name: Check pods for private Apple APIs
+        run: bash scripts/check-ios-private-apis.sh
+
       # This workflow is the iOS compile check. Releases are signed and shipped
       # by testflight.yml; see docs/IOS_RELEASE.md.
       - name: Upload iOS build artifact
@@ -47,3 +54,14 @@ jobs:
           name: ios-release-no-codesign
           path: app/build/ios/iphoneos/Runner.app
           if-no-files-found: error
+
+      # The resolved dependency set, recorded so that a future App Review
+      # rejection can be traced to the exact versions that produced it — which
+      # is how the 0.3.5 (8) rejection was tracked down to flutter_webrtc.
+      - name: Upload resolved pubspec.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-pubspec-lock
+          path: app/pubspec.lock
+          if-no-files-found: warn

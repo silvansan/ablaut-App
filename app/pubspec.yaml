@@ -19,7 +19,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 0.3.5+9
 
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  # Dart 3.10 / Flutter 3.38 is the floor imposed by livekit_client 2.12+.
+  # CI builds on Flutter 3.44.6, which is above it.
+  sdk: ">=3.10.0 <4.0.0"
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -38,10 +40,19 @@ dependencies:
   audio_session: ^0.2.3
   wakelock_plus: ^1.3.3
   mobile_scanner: ^7.2.0
-  livekit_client: ^2.7.0
+  # Held inside 2.13.x on purpose. 2.13.2 is the first release whose pinned
+  # flutter_webrtc (1.6.3) is free of the private UIKit selector
+  # `RPSystemBroadcastPickerView.buttonPressed:`, which App Review rejects
+  # under Guideline 2.5.1. 2.14.0 ships the Rust core (livekit_ffi) through
+  # Native Assets, which is a build-system change we have not tested yet, so
+  # the upper bound is deliberate — raise it only with an iOS build to check.
+  livekit_client: ">=2.13.2 <2.14.0"
   image_picker: 1.2.2
   url_launcher: ^6.3.2
-  flutter_webrtc: ^1.4.0
+  # livekit_client pins flutter_webrtc to one exact version (to keep a single
+  # WebRTC-SDK pod), so this constraint only has to allow that pin, not choose
+  # it. 1.6.0 is where the private-selector fix landed.
+  flutter_webrtc: ^1.6.3
   flutter_secure_storage: ^10.2.0
   package_info_plus: ^8.3.0
   qr_flutter: ^4.1.0

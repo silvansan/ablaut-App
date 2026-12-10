@@ -130,6 +130,13 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         run: flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
 
+      # Last gate before the binary leaves for Apple. A private-API reference
+      # costs a full review cycle to find out about, so it is worth failing the
+      # release here. See docs/IOS_RELEASE.md.
+      - name: Check pods for private Apple APIs
+        if: steps.check.outputs.ready == 'true'
+        run: bash scripts/check-ios-private-apis.sh
+
       # Kept even when the upload fails, so a rejected upload does not mean
       # rebuilding to get the artifact back. The path is relative to the repo
       # root: upload-artifact does not honour defaults.run.working-directory.
